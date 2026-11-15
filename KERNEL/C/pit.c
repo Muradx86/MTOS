@@ -1,42 +1,37 @@
 #include <stdint.h>
+#include <stddef.h>
 #include "pit.h"
 #include "port.h"
+#include "vga.h"
 #include "MAllocFree.h"
-struct Data{
-	uint32_t Hour;
-	uint32_t Second;
-	uint32_t Minute;
-	uint32_t Tick;
-};
+#include "GlobalMemmap.h"
+struct TimeData* Data;
+static int cnt_down,cnt_secs=0;
+volatile uint32_t* mmio_second=(volatile uint32_t*)TIMER;
 void Set0()
+{		
+	*mmio_second=0;
+}
+void Sleep(int millis)
 {
-	struct Data* Data=(struct Data*)FFMalloc(sizeof(Data));
-	Data->Hour=0;
-	Data->Minute=0;
-	Data->Second=0;
-	Data->Tick=0;
+	cnt_down=millis;
+	while(cnt_down)
+		__asm__ volatile("NOP");
 }
 void IRQ32Handler()
 {
-	Data->Tick++;
-	if(Data->Tick%100==0){
-		Data->Second++;
-		if(Data->Second%60==0)
-			Data->Minute++;
+	cnt_secs++;
+	if(cnt_secs==100){
+		*mmio_second+=1;
+		cnt_secs=0;
 	}
+	if(cnt_down>0)
+		cnt_down--;
 }
-void setFrequency(uint32_t freq)
+void SetFrequency(uint32_t freq)
 {
 	uint32_t get_freq = FREQUENCY / freq;
 	outb(0x43,0x36);
 	outb(0x40,(uint8_t)(get_freq));
 	outb(0x40,(uint8_t)(get_freq >> 8));
-	
-}
-void sleep(uint32_t microseconds)
-{
-	while(Data->Tick%(microseconds*100)!=0){
-		asm volatile("NOP");
-		Data->Tick++;
-	}
 }

@@ -5,6 +5,7 @@
 #include "port.h"
 #include "speaker.h"
 #include "MAllocFree.h"
+#include "GlobalMemmap.h"
 #define MAX_CHAR 80
 
 typedef struct Cmd{
@@ -25,6 +26,7 @@ void cmd_fetch()
 	printk(" M M M   T   O   O  SSSS  \n");
 	printk(" M   M   T   O   O     S  \n");
 	printk(" M   M   T    OOO  SSSSS  \n\n");
+	printk("Uptime: %d seconds\n",*(volatile uint32_t*)TIMER);
 }
 
 void cmd_info_registers()
@@ -89,9 +91,13 @@ void cmd_echo(char* buf,int idx)
 
 void cmd_peek(char* buf,int idx)
 {
+	if(StrLen(buf)==0){
+		printc("$RED$Usage: peek [addres]\n");
+		return;
+	}
 	char temp[32];
 	uint32_t xx;
-
+	
 	for(xx=0;buf[idx];xx++,idx++)
 		temp[xx]=buf[idx];
 	temp[xx]='\0';
@@ -102,6 +108,10 @@ void cmd_peek(char* buf,int idx)
 
 void cmd_poke(char* buf,int idx)
 {
+	if(StrLen(buf)==0){
+		printc("$RED$Usage: poke [addres] [value16]\n");
+		return;
+	}
 	char memory[32],value[32];
 	uint32_t xx,v,m;
 
@@ -115,7 +125,7 @@ void cmd_poke(char* buf,int idx)
 	
 	v=Hex2Dec(value);
 	m=Hex2Dec(memory);
-	*(volatile uint8_t*)m=v; //Finish em!
+	*(volatile uint16_t*)m=v; //Finish em!
 }
 
 void cmd_jmp(char* buf,int idx)
@@ -126,13 +136,7 @@ void cmd_jmp(char* buf,int idx)
 		memory_area[xx]=buf[idx];
 	memory_area[xx]='\0';
 	mem32=Hex2Dec(memory_area);
-	__asm__ volatile(
-		".intel_syntax noprefix\n"
-		"JMP %0\n"
-		".att_syntax prefix"
-		:
-		:"r"(mem32)
-	);
+	MakeCall((void*)mem32);	
 }
 
 void readline()
@@ -172,9 +176,10 @@ void parse_cmd(char* c)
 {
 	c[j]=0;
 
-	if(StrCmp("help",c)==0)
-		print("Available commands:\n help mtosfetch whereami cout\n reboot beep cls peek poke insmem jmp\n");	
-	else if(StrCmp("mtosfetch",c)==0)
+	if(StrCmp("help",c)==0){
+		printk("Available commands:\n help mtosfetch whereami cout\n reboot beep cls peek poke insmem jmp\n");	
+	}
+	else if(StrCmp("fetch",c)==0)
 		cmd_fetch();
 	else if(StrCmp("beep",c)==0)
 		Beep(40,80);
@@ -195,8 +200,15 @@ void parse_cmd(char* c)
 	else if(StrnCmp("jmp",c,2)==0)
 		cmd_jmp(buf,4);
 	else if(StrCmp("insmem",c)==0){
-		printc("$GREEN$Installed memory(MB) -");
-		printk("%d\n",*(volatile uint32_t*)0x9000);
+		uint16_t insmem_status=*(volatile uint32_t*)0x1000;
+		if(insmem_status==0xFFFF){
+			printc("$RED$Could not detect memory");
+			vga_putchar('\n');
+			return;
+		}else{
+			printc("$GREEN$Installed memory(MB) -");
+		    printk("%d\n",*(volatile uint32_t*)0x9000);
+		}	
 	}
 	else
 		printk("Unknown cmd:%s\n",buf);

@@ -1,0 +1,9 @@
+#ifndef GLOBALMMAP_H
+#define GLOBALMMAP_H
+
+#define TIMER 0x40000
+#define KERNEL_BASE 0x20000
+#define HEAP_BASE 0x500000
+#define HEAP_END 0x900000
+
+#endif

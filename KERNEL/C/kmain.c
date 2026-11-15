@@ -18,6 +18,9 @@ extern void keyboard_init();
 extern void term_start();
 extern void mouse_init(void);
 extern void alloc_test();
+extern void fun_test();
+extern void StartAnimate();
+extern void UAsm(uint32_t* eip);
 void kernel()
 {//The kernel is a fun zone also.
 	__asm__ volatile(
@@ -28,10 +31,10 @@ void kernel()
 	 "FNINIT\n"
 	 ".att_syntax prefix"
 	);
-	outb(0x3f8,'H');
 	load_idt();
-	Set0();
 	SetFrequency(100);
+	Set0();
+
 	colorize();
 	keyboard_init();
 //	id_mapping();
@@ -43,6 +46,6 @@ void kernel()
 	FFHeapInit();
 	printc("$RED$Type help for commands");print("\n");
 	term_start();
-
+		//fun_test();
 	while(TRUE) asm volatile("HLT");
 }
