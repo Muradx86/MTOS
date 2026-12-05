@@ -1,3 +1,4 @@
+#include "GlobalMemmap.h"
 #include "keyboard.h"
 #include "vga.h"
 #include "util.h"
@@ -5,10 +6,10 @@
 #include "port.h"
 #include "speaker.h"
 #include "MAllocFree.h"
-#include "GlobalMemmap.h"
 #define MAX_CHAR 80
 
 typedef struct Cmd{
+	int num;
 	char* cmd;
 	struct Cmd* next;
 }CmdCtrl;
@@ -95,15 +96,27 @@ void cmd_peek(char* buf,int idx)
 		printc("$RED$Usage: peek [addres]\n");
 		return;
 	}
-	char temp[32];
-	uint32_t xx;
+	char temp[32],c[32]; //le stands for little endian.
+	uint32_t xx,i;
 	
 	for(xx=0;buf[idx];xx++,idx++)
 		temp[xx]=buf[idx];
 	temp[xx]='\0';
 	
 	uint32_t addres=Hex2Dec(temp);
-	printk("0x%u\n",*(volatile uint32_t*)addres);
+	char* ptr=(char*)addres;
+	for(i=0;i!=8;i++)
+		c[i]=*(ptr+i);
+	c[0]=c[7];
+	c[1]=c[6];
+	c[2]=c[5];
+	c[3]=c[4];
+	c[4]=c[3];
+	c[5]=c[2];
+	c[6]=c[1];
+	c[7]=c[0];
+	c[8]='\0';
+	printk("%u\n",*(volatile uint32_t*)addres);
 }
 
 void cmd_poke(char* buf,int idx)
@@ -125,7 +138,7 @@ void cmd_poke(char* buf,int idx)
 	
 	v=Hex2Dec(value);
 	m=Hex2Dec(memory);
-	*(volatile uint16_t*)m=v; //Finish em!
+	*(volatile uint32_t*)m=v; //Finish em!
 }
 
 void cmd_jmp(char* buf,int idx)
@@ -136,7 +149,7 @@ void cmd_jmp(char* buf,int idx)
 		memory_area[xx]=buf[idx];
 	memory_area[xx]='\0';
 	mem32=Hex2Dec(memory_area);
-	MakeCall((void*)mem32);	
+	((void(*)(void))mem32)();	
 }
 
 void readline()
@@ -145,6 +158,11 @@ void readline()
 	j=0;
 	MemSetU16((void*)buf,0,5);
 	shift_clicked=false;
+	if(inb(0x60)==0x3B){
+		StrCpy(CmdHistory->cmd,buf);
+		j+=1;
+		return;
+	}
 	while(TRUE){
 		__asm__ volatile(
 			"PAUSE"
@@ -161,7 +179,8 @@ void readline()
 				break;
 			case '\t':
 				vga_putchar('\t');
-				break;			
+				break;
+					
 			default:
 				if(j<MAX_CHAR-1&&c){
 					vga_putchar(c);
@@ -175,9 +194,10 @@ void readline()
 void parse_cmd(char* c)
 {
 	c[j]=0;
+	
 
 	if(StrCmp("help",c)==0){
-		printk("Available commands:\n help mtosfetch whereami cout\n reboot beep cls peek poke insmem jmp\n");	
+		printk("Available commands:\n help fetch whereami cout\n reboot beep cls peek poke insmem jmp off\n");	
 	}
 	else if(StrCmp("fetch",c)==0)
 		cmd_fetch();
@@ -199,15 +219,17 @@ void parse_cmd(char* c)
 		cmd_poke(buf,5);
 	else if(StrnCmp("jmp",c,2)==0)
 		cmd_jmp(buf,4);
+	else if(StrCmp("off",c)==0)
+		outw(0x604,0x2000);
 	else if(StrCmp("insmem",c)==0){
-		uint16_t insmem_status=*(volatile uint32_t*)0x1000;
+		uint16_t insmem_status=*(volatile uint32_t*)FLAG_IO_BOOT;
 		if(insmem_status==0xFFFF){
 			printc("$RED$Could not detect memory");
 			vga_putchar('\n');
 			return;
 		}else{
 			printc("$GREEN$Installed memory(MB) -");
-		    printk("%d\n",*(volatile uint32_t*)0x9000);
+		    printk("%d\n",*(volatile uint32_t*)TMP_IO);
 		}	
 	}
 	else
@@ -216,15 +238,35 @@ void parse_cmd(char* c)
 
 void term_start()
 {
-	CmdHistory=FFMalloc(sizeof(CmdCtrl*));
-	CmdHistory->next=NULL;
+//History for shell.
+	CmdHistory=FFMalloc(200);  //1
+	CmdCtrl* traversal=CmdHistory;
+
+	CmdHistory->cmd=NULL;
+	CmdHistory->next=FFMalloc(200);  //2
+	CmdHistory->next->cmd=NULL;
+	
+	CmdHistory->next->next=FFMalloc(200);  //3 cmds.
+	CmdHistory->next->next->cmd=NULL;
+	CmdHistory->next->next->next=NULL;
+		
+	if(CmdHistory->next->next==NULL)
+		printk("ERROR\n");
+
 	while(TRUE){
 		__asm__ volatile(
 			"PAUSE"
 		);
 		print("~# ");
 		readline();
-		if(j>0)
+		if(j>0){
 			parse_cmd(buf);
+	
+			while(traversal!=NULL){
+				traversal=traversal->next;
+				if(traversal->cmd==NULL) //The first empty one gets cmd.
+					traversal->cmd=buf;
+			}			
+		}
 	}
 }

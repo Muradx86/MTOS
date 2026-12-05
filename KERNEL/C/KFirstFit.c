@@ -1,10 +1,8 @@
 #include "MAllocFree.h"
 #include "vga.h"
 #include "ExternASM.h"
+#include "GlobalMemmap.h"
 
-#define NULL	   (void(*))(0)
-#define HEAP_START 0x500000
-#define HEAP_END   0x900000
 uint32_t MaxAlloc;
 
 typedef struct Block{
@@ -28,7 +26,7 @@ void FFHeapInit()
 
 static Blk* FindBlk(uint32_t request)
 {
-	if(request>HEAP_END-HEAP_START||Free->size<request)
+	if(request>HEAP_END-HEAP_START||Free->size<request||request==0)
 		return NULL;
 	while(Free){
 		if(Free->size>=request&&Free->free)
@@ -93,7 +91,7 @@ void* FFRealloc(void* ptr,uint32_t newsize)
 void FFFree(void* ptr)
 {
 	Blk* RootPtr=ptr-sizeof(RootPtr)-sizeof(RootPtr->next);  //Get root access on ptr.
-	if(RootPtr->free==true||!ptr)
+	if(RootPtr->free==true || !ptr)
 		return;
 	RootPtr->next=RootPtr->next->next;
 	RootPtr->free=true;

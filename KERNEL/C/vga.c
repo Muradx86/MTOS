@@ -16,19 +16,24 @@
 #define BUF_SIZE 10
 #define WIDTH    80
 #define HEIGHT   25
+
+extern void colorize();
+
 struct Cursor* Cursor;
+
 void scroll()
 {
-	MemCpy((void*)0xB8C80,(void*)(0xB8C80-160),80);
+	colorize();
+	Cursor->line=0;
+	Cursor->column=0;
+	update_cursor(Cursor->line,Cursor->column);
 }
+
 void newline()
 {
-	if(Cursor->line <= HEIGHT){
-		Cursor->line++;
-		Cursor->column = 0;
-		update_cursor(Cursor->column,Cursor->line);
-	}else
-		scroll();
+	Cursor->line+=1;
+	Cursor->column = 0;
+	update_cursor(Cursor->column,Cursor->line);
 }
 void init_cursor(uint8_t x,uint8_t y)
 {
@@ -85,6 +90,7 @@ void vga_putchar(char c)
 	}
 	update_cursor(Cursor->column,Cursor->line);
 }
+
 void print(char* c)
 {	
 	while(*c){
@@ -100,18 +106,22 @@ void print(char* c)
 	}
 	update_cursor(Cursor->column,Cursor->line);
 }
-void coordinate_print(const char* s,uint32_t x,uint32_t y)
+
+
+void coordinate_multi_print(const char* s,char c,uint32_t x,uint32_t y,uint8_t color)
 {
 	volatile uint16_t* videomem = (volatile uint16_t*)0xb8000;
-	while(*s){
-		videomem[WIDTH * y + x++] = *s++ | (COLOR << 8);
+	if(c==0&&s!=NULL){
+		while(*s)
+			videomem[WIDTH * y + x++] = *s++ | (color << 8);
+	}else if(s==NULL){
+		videomem[WIDTH*y+x]=c | (color<<8);
 	}
 }
 void printk(char* fmt,...)
 {
 	uint32_t val32,intgr,ptr_int;
-	char* p,*string,**ptr_temp,buf[3];
-	int j=0;
+	char* p,*string,**ptr_temp;
 	va_list argp;
 	va_start(argp,fmt);
 	for(p = fmt;*p;p++){
@@ -228,8 +238,5 @@ void printc(char* s) //printc("$RED$Hello");
 			videomem[WIDTH*Cursor->line+Cursor->column++]=*ptr|(RNDM<<8);
 			update_cursor(Cursor->column,Cursor->line);
 		}
-	}
-	if(*(--ptr + --saw)=='\n'){
-		vga_putchar('\n');
 	}
 }

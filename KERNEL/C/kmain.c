@@ -21,6 +21,10 @@ extern void alloc_test();
 extern void fun_test();
 extern void StartAnimate();
 extern void UAsm(uint32_t* eip);
+extern void asm_print();
+extern void nop();
+extern void ata_write();
+extern void medit_init();
 void kernel()
 {//The kernel is a fun zone also.
 	__asm__ volatile(
@@ -34,18 +38,23 @@ void kernel()
 	load_idt();
 	SetFrequency(100);
 	Set0();
-
 	colorize();
 	keyboard_init();
-//	id_mapping();
-	*(volatile uint64_t*)0xffffffffffffffff = 'f';
+	//*(volatile uint64_t*)0xffffffff='f';
+	*(volatile uint32_t*)0x4=0x0;
+	__asm__ volatile(
+		".intel_syntax noprefix\n"
+		"NOP DWORD PTR [EAX+EAX*1+99999]\n"
+		"NOP DWORD PTR [EAX]\n"
+		".att_syntax prefix"
+	);
 	print("------------------------------MTOS initialized!-----------------------------------\n");
-	//mouse_init();
 	print("----------------------------Welcome MTOS 32-bit OS------------------------------\n");
 	init_cursor(4,30);
 	FFHeapInit();
 	printc("$RED$Type help for commands");print("\n");
+//	asm_print();
+//	medit_init();
 	term_start();
-		//fun_test();
 	while(TRUE) asm volatile("HLT");
 }
