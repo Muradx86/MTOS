@@ -20,6 +20,8 @@ global ToU32
 global Reverse
 global atoi
 global MakeCall
+global outsw
+global insw
 
 testif:
 	PUSH EBP
@@ -187,7 +189,7 @@ ComplementBit:
 colorize:
 	PUSH EDI
 	MOV EDI,0xb8000
-	MOV AX,' ' | (0x9F << 8)
+	MOV AX,' ' | (0x0F << 8)
 	MOV ECX,2000
 	CLD
 	REP STOSW
@@ -312,4 +314,41 @@ MakeCall: ;Make call to memory addres
 	MOV DWORD EAX,[EBP+8]
 	POP EBP
 	JMP EAX
+	
+outsw:
+	PUSH EBP
+	MOV EBP,ESP
+	PUSH EDX
+	PUSH ESI
+	PUSH ECX
+	CLD
+	MOV WORD DX,[EBP+8]
+	MOV DWORD ESI,[EBP+12]
+	MOV DWORD ECX,[EBP+16]
+	REP OUTSW
+	POP ECX
+	POP ESI
+	POP EDX
+	POP EBP
+	RET	
+
+insw:
+	PUSH EBP
+	MOV EBP,ESP
+	PUSH EDX
+	PUSH EDI
+	PUSH ECX
+	CLD
+	MOV WORD DX,[EBP+8]
+	MOV DWORD EDI,[EBP+12]
+	MOV DWORD ECX,[EBP+16]
+	REP INSW
+	POP ECX
+	POP EDI
+	POP EDX
+	POP EBP
+	RET
+
+
+
 	
