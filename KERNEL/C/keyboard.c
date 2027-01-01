@@ -49,6 +49,8 @@ void keyboard_init(void)
 	kbd_sendcmd(PS2_SC,0xF0);
 	kbd_sendcmd(PS2_REG,0x1); //Set table 1
 	kbd_sendcmd(PS2_SC,0xED); //Turn on LEDs
+	outb(0x60,0);
+	kbd_sendcmd(0x64,0);
 }
 
 static inline void corner_print(uint8_t scancode,const char* tbl)
@@ -62,22 +64,24 @@ void push_queu(uint8_t c)
 	queu[i]=c;
 	i++;
 }
-bool shift_clicked=false;
+
+int shift_clicked=false,*Sptr=&shift_clicked;
 char getchar()
-{
-	while(!KbdHasKey());
+{//The kbd controller sends break codes also.
+	KbdHasKey();
+	asm("CLI");
 	char raw_sc=inb(PS2_SC);
+	asm("STI");
 	if(raw_sc==RSHIFT||raw_sc==LSHIFT)
-		shift_clicked=true;
-	if(raw_sc<127&&!(raw_sc&0x80)){
+		shift_clicked=1;
+	if(raw_sc<127&&!(raw_sc&0x80) ){
 		if(shift_clicked){
-			shift_clicked=false;
+			*Sptr=0;
 			return lookup_shift[(int)raw_sc];
 		}
 		return lookup_norml[(int)raw_sc];
 	}
-	else 
-		return 0;
+	return 0;
 }
 
 char get_char()

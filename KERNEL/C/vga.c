@@ -21,12 +21,14 @@ extern void colorize();
 
 struct Cursor* Cursor;
 
-void scroll()
+void Scroll()
 {
-	colorize();
-	Cursor->line=0;
-	Cursor->column=0;
-	update_cursor(Cursor->line,Cursor->column);
+	void* ptr=(void*)0xb8000;
+	int i;
+	for(i=0;i<25;i++){
+		MemCpyU16(ptr+160,ptr,80);
+		ptr+=160;
+	}
 }
 
 void newline()
@@ -34,6 +36,10 @@ void newline()
 	Cursor->line+=1;
 	Cursor->column = 0;
 	update_cursor(Cursor->column,Cursor->line);
+	if(Cursor->line==25){
+		Scroll();
+		update_cursor(0,24);
+	}
 }
 void init_cursor(uint8_t x,uint8_t y)
 {
@@ -41,6 +47,8 @@ void init_cursor(uint8_t x,uint8_t y)
 	outb(0x3D5,x);
 	outb(0x3D4,0xB);
 	outb(0x3D5,y);
+//	Cursor->line=y;
+//	Cursor->column=x;
 }
 void update_cursor(uint16_t x,uint16_t y)
 {
@@ -156,7 +164,10 @@ void printk(char* fmt,...)
 				print(utoa(ptr_int,16));				
 				break;
 			default:
-				putch(*p);
+				if(*p=='\0')
+					putch('0');
+				else
+					putch(*p);
 				break;
 		}
 	}
@@ -189,8 +200,9 @@ void drawSmiley()
 		*(volatile uint8_t*)0xb828a = '0';
 		*(volatile uint8_t*)0xb828b = 0x0;
 }
+
 void printc(char* s) //printc("$RED$Hello");
-{
+{//Saw from Terry- DolDoc. Tribute.
 	volatile uint16_t* videomem=(volatile uint16_t*)0xB8000;
 	char* ptr=s,color_buf[BUF_SIZE];
 	int saw=0,i=0,hit=0;
