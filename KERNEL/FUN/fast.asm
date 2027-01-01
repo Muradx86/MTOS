@@ -1,0 +1,24 @@
+global _fast
+global _slow
+_fast:
+	MOV EDI,0x300000
+	MOV ECX,(800*600)/4
+	MOV ESI,0x200000
+	REP MOVSD
+	RDTSC
+	RET
+
+_slow:
+	MOV ESI,0x200000
+	MOV EDI,0x300000
+	MOV ECX,(800*600)/4
+_loop:
+	MOV BYTE AL,[ESI]
+	MOV BYTE [EDI],AL
+	ADD ESI,4
+	ADD EDI,4
+	SUB ECX,1
+	CMP ECX,0
+	JNZ _loop
+	RDTSC
+	RET
