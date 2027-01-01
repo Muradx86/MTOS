@@ -3,10 +3,9 @@
 #include <stdint.h>
 void outb(uint16_t port,uint8_t val);
 void outw(uint16_t port,uint16_t val);
-
 uint8_t inb(uint16_t port);
 uint16_t inw(uint16_t port);
-
-void io_wait(void);
-
+void io_wait(void); 
+extern void outsw(uint16_t port,uint32_t* mem,uint32_t cnt);
+extern void insw(uint16_t port,uint16_t* mem,uint32_t cnt);
 #endif
